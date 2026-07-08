@@ -81,3 +81,13 @@ export const AGENT_CONFIG: Record<string, AgentFormConfig> = {
 
 // Tous les agents pilotables depuis le formulaire.
 export const RUNNABLE_AGENT_KEYS = Object.keys(AGENT_CONFIG) as readonly string[];
+
+// Enchaînement recommandé : depuis un livrable, quels agents lancer ensuite
+// (sur le même client / la même campagne).
+export const NEXT_STEPS: Record<string, string[]> = {
+  strategiste: ["createur", "designer", "presentateur"],
+  createur: ["designer", "presentateur"],
+  designer: ["presentateur"],
+  analyste: ["presentateur"],
+  "cahier-des-charges": ["presentateur"],
+};

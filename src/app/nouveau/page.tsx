@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AGENTS, CLIENTS, RUNNABLE_AGENT_KEYS, AGENT_CONFIG, DRWINTECH } from "@/lib/constants";
 
 // Agents pilotables, dans l'ordre de constants (métier puis data).
@@ -12,10 +12,30 @@ const RUNNABLE = (RUNNABLE_AGENT_KEYS as readonly string[])
 const FORMATS = ["linkedin-long", "linkedin-carrousel", "reels-instagram", "tiktok", "youtube-long", "youtube-short"];
 
 export default function NouvellePage() {
+  return (
+    <Suspense fallback={<div style={{ color: "var(--muted)" }}>Chargement…</div>}>
+      <NouveauForm />
+    </Suspense>
+  );
+}
+
+function NouveauForm() {
   const router = useRouter();
-  const [agent, setAgent] = useState<string>(RUNNABLE[0].key);
-  const [client, setClient] = useState<string>(CLIENTS[0]);
-  const [campagne, setCampagne] = useState("");
+  const params = useSearchParams();
+
+  // Préremplissage via l'URL : /nouveau?agent=createur&client=staybj&campagne=hiver-2026
+  const initialAgent = params.get("agent");
+  const initialClient = params.get("client");
+
+  const [agent, setAgent] = useState<string>(
+    initialAgent && RUNNABLE_AGENT_KEYS.includes(initialAgent) ? initialAgent : RUNNABLE[0].key,
+  );
+  const [client, setClient] = useState<string>(
+    initialClient && (CLIENTS as readonly string[]).includes(initialClient)
+      ? initialClient
+      : CLIENTS[0],
+  );
+  const [campagne, setCampagne] = useState(params.get("campagne") ?? "");
   const [format, setFormat] = useState(FORMATS[0]);
   const [contexte, setContexte] = useState("");
   const [source, setSource] = useState("");

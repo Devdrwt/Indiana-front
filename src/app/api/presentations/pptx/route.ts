@@ -36,9 +36,14 @@ export async function POST(req: Request) {
   if (!livrable) {
     return NextResponse.json({ error: "Livrable introuvable." }, { status: 404 });
   }
+  // L'export PPTX repose sur la compétence `pptx` + exécution de code
+  // d'Anthropic : il ne peut pas passer par OpenRouter.
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json(
-      { error: "ANTHROPIC_API_KEY manquante dans Indiana-front/.env.local." },
+      {
+        error:
+          "L'export PowerPoint nécessite une clé Anthropic (compétence pptx + exécution de code). Renseigne ANTHROPIC_API_KEY, ou utilise le bouton PDF qui fonctionne sans API.",
+      },
       { status: 400 },
     );
   }

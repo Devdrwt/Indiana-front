@@ -2,7 +2,7 @@ import "server-only";
 import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
-import Anthropic from "@anthropic-ai/sdk";
+import { generateDeliverable, currentProvider } from "./llm";
 import { AGENT_FOLDERS, type Agent } from "./livrables";
 import { RUNNABLE_AGENT_KEYS, AGENT_CONFIG } from "./constants";
 
@@ -67,9 +67,15 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
   if (!RUNNABLE_AGENTS.includes(agent)) {
     throw new Error(`Agent non pilotable depuis le dashboard : ${agent}`);
   }
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const provider = currentProvider();
+  if (provider === "anthropic" && !process.env.ANTHROPIC_API_KEY) {
     throw new Error(
-      "ANTHROPIC_API_KEY manquante. Crée un fichier Indiana-front/.env.local avec ANTHROPIC_API_KEY=sk-ant-…",
+      "ANTHROPIC_API_KEY manquante. Ajoute-la dans Indiana-front/.env.local, ou bascule sur OpenRouter avec LLM_PROVIDER=openrouter.",
+    );
+  }
+  if (provider === "openrouter" && !process.env.OPENROUTER_API_KEY) {
+    throw new Error(
+      "OPENROUTER_API_KEY manquante. Ajoute-la dans Indiana-front/.env.local (clé créée sur https://openrouter.ai/keys).",
     );
   }
   if (cfg.needsInput && !sourceDoc?.trim()) {
@@ -135,19 +141,12 @@ ${
 }
 ${contextParts.length ? `Mémoire et références :\n\n${contextParts.join("\n\n---\n\n")}` : ""}`;
 
-  const anthropic = new Anthropic();
-  const response = await anthropic.messages.create({
-    model: resolveModel(agentMeta.model),
-    max_tokens: 16000,
+  let text = await generateDeliverable({
+    anthropicModel: resolveModel(agentMeta.model),
     system,
-    messages: [{ role: "user", content: userPrompt }],
+    userPrompt,
+    maxTokens: 16000,
   });
-
-  let text = response.content
-    .filter((b): b is Anthropic.TextBlock => b.type === "text")
-    .map((b) => b.text)
-    .join("")
-    .trim();
 
   // Le modèle entoure parfois sa réponse d'un bloc ```markdown … ``` : on le retire.
   const fence = text.match(/^```[a-zA-Z]*\s*\n([\s\S]*?)\n```$/);

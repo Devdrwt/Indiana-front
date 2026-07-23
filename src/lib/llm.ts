@@ -86,25 +86,39 @@ async function generateViaOpenRouter({
     );
   }
   const model = (process.env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL).trim();
+  // Un solde OpenRouter faible plafonne les tokens finançables : on permet
+  // d'abaisser la demande via OPENROUTER_MAX_TOKENS.
+  const cap = Number.parseInt(process.env.OPENROUTER_MAX_TOKENS ?? "", 10);
+  if (Number.isFinite(cap) && cap > 0) maxTokens = Math.min(maxTokens, cap);
 
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      // Recommandé par OpenRouter pour identifier l'application appelante.
-      "HTTP-Referer": "http://localhost:3000",
-      "X-Title": "Drwintech Multi-Agent Platform",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: maxTokens,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        // Recommandé par OpenRouter pour identifier l'application appelante.
+        "HTTP-Referer": "http://localhost:3000",
+        "X-Title": "Drwintech Multi-Agent Platform",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: maxTokens,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: userPrompt },
+        ],
+      }),
+      // Génération longue : on laisse largement le temps de répondre.
+      signal: AbortSignal.timeout(300_000),
+    });
+  } catch (e) {
+    // `fetch failed` masque la vraie raison : on remonte la cause sous-jacente.
+    const cause = (e as { cause?: { code?: string; message?: string } })?.cause;
+    const detail = cause?.code ?? cause?.message ?? (e as Error)?.message ?? "inconnue";
+    throw new Error(`Appel OpenRouter impossible (${detail}).`);
+  }
 
   const raw = await res.text();
   if (!res.ok) {

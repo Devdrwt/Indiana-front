@@ -31,6 +31,19 @@ export async function POST(req: Request) {
   if (!client || !campagne) {
     return NextResponse.json({ error: "client et campagne sont requis." }, { status: 400 });
   }
+  // SEC-004 : bornes de taille (coût LLM, abus). ~200 000 caractères ≈ un DAO volumineux.
+  const LIMITES: [string, unknown, number][] = [
+    ["client", client, 40], ["campagne", campagne, 100], ["format", format, 40],
+    ["contexte", contexte, 5_000], ["document d'entrée", input, 200_000],
+  ];
+  for (const [nom, valeur, max] of LIMITES) {
+    if (valeur != null && (typeof valeur !== "string" || valeur.length > max)) {
+      return NextResponse.json(
+        { error: `Le champ « ${nom} » est trop long (maximum ${max.toLocaleString("fr-FR")} caractères).` },
+        { status: 400 },
+      );
+    }
+  }
 
   try {
     const result = await runAgent({ agent, client, campagne, contexte, format, input });

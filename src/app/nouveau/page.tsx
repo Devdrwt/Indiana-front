@@ -38,7 +38,8 @@ function NouveauForm() {
   const [campagne, setCampagne] = useState(params.get("campagne") ?? "");
   const [format, setFormat] = useState(FORMATS[0]);
   const [contexte, setContexte] = useState("");
-  const [source, setSource] = useState("");
+  // Document d'entrée prérempli, ex. depuis le radar des appels d'offres.
+  const [source, setSource] = useState(params.get("source") ?? "");
   const [fileName, setFileName] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +102,7 @@ function NouveauForm() {
         </p>
         <h1 className="text-4xl font-black text-gradient">Nouvelle production</h1>
         <p className="mt-2" style={{ color: "var(--muted)" }}>
-          Lance n'importe quel agent depuis le dashboard. Le livrable est écrit puis affiché.
+          Lance n&apos;importe quel agent depuis le dashboard. Le livrable est écrit puis affiché.
         </p>
       </header>
 

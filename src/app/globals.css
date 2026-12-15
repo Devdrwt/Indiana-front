@@ -22,6 +22,55 @@
 
 html { scroll-behavior: smooth; }
 
+/* ---------- Accessibilité (WCAG 2.2 AA) ---------- */
+/* Lien d'évitement : invisible jusqu'à la prise de focus clavier. */
+.skip-link {
+  position: absolute; left: 1rem; top: -100px; z-index: 100;
+  padding: 0.75rem 1.25rem; border-radius: 8px;
+  background: var(--ivoire); color: var(--navy-800); font-weight: 700;
+}
+.skip-link:focus { top: 1rem; }
+
+/* Focus visible sur tout élément interactif : 3 px, contraste > 3:1 sur navy. */
+:focus-visible {
+  outline: 3px solid var(--or-soft);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Radar : champs et boutons (cibles ≥ 44 px) ---------- */
+.input-radar {
+  min-height: 44px; width: 100%;
+  padding: 0.5rem 0.75rem; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: var(--ink); font-size: 1rem;
+}
+.input-radar option { background: var(--navy-800); color: var(--ink); }
+.input-radar::placeholder { color: var(--muted); }
+.btn-radar {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  min-height: 44px; padding: 0.5rem 1.1rem; border-radius: 10px;
+  font-size: 1rem; font-weight: 600; color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.btn-radar:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.55); }
+.btn-radar:disabled { opacity: 0.6; cursor: progress; }
+/* Texte navy sur or clair : contraste ≈ 8:1 (l'or #D97706 en texte échouerait). */
+.btn-radar-primaire { background: var(--or-soft); color: var(--navy-900); border-color: var(--or-soft); }
+.btn-radar-primaire:hover { background: #f5bc6e; border-color: #f5bc6e; }
+
 body {
   color: var(--ink);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;

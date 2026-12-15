@@ -13,9 +13,14 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body>
+        <a href="#contenu" className="skip-link">
+          Aller au contenu
+        </a>
         <div className="flex min-h-screen">
           <Sidebar />
-          <main className="flex-1 p-8 md:p-10 max-w-[1400px]">{children}</main>
+          <main id="contenu" tabIndex={-1} className="flex-1 p-8 md:p-10 max-w-[1400px]">
+            {children}
+          </main>
         </div>
       </body>
     </html>

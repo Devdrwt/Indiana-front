@@ -21,10 +21,10 @@ export default function Home() {
           Orchestration multi-agent
         </p>
         <h1 className="text-4xl md:text-5xl font-black leading-tight text-gradient">
-          Vue d'ensemble
+          Vue d&apos;ensemble
         </h1>
         <p className="mt-3 max-w-2xl" style={{ color: "var(--muted)" }}>
-          {livrables.length} livrable(s) produits par la chaîne d'agents Drwintech,
+          {livrables.length} livrable(s) produits par la chaîne d&apos;agents Drwintech,
           couvrant {clients.size} client(s). Chaque agent lit la mémoire de marque
           avant de produire.
         </p>
@@ -70,7 +70,7 @@ export default function Home() {
         </h2>
         {recent.length === 0 ? (
           <div className="glass p-8 text-center" style={{ color: "var(--muted)" }}>
-            Aucun livrable pour l'instant. Lance un agent depuis Claude Code
+            Aucun livrable pour l&apos;instant. Lance un agent depuis Claude Code
             (ex : <code className="text-white">/brief drwintech corporate-2026</code>).
           </div>
         ) : (

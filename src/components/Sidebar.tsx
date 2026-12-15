@@ -33,6 +33,7 @@ export default function Sidebar() {
 
       <nav className="flex flex-col gap-1 text-sm">
         <NavItem href="/" label="Vue d'ensemble" active={pathname === "/"} />
+        <NavItem href="/radar" label="Radar appels d'offres" color="#f0a94b" active={pathname === "/radar"} />
 
         {GROUPS.map((group) => (
           <div key={group} className="mt-4">

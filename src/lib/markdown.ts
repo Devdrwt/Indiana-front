@@ -6,7 +6,11 @@ function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    // SEC-002 : guillemets échappés, sinon une URL de lien contenant « " »
+    // injecte un attribut (onmouseover=…) dans <a href="…">.
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function inline(s: string): string {

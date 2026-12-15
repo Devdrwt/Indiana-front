@@ -67,6 +67,15 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
   if (!RUNNABLE_AGENTS.includes(agent)) {
     throw new Error(`Agent non pilotable depuis le dashboard : ${agent}`);
   }
+  // SEC-001 : `client` entre dans des chemins de lecture et dans le nom du
+  // fichier écrit. Slug strict + dossier existant : aucune traversée possible.
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(client) ||
+      !fs.statSync(path.join(CLIENTS_DIR, client), { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error("Client inconnu : choisissez un client de la liste.");
+  }
+  if (!slugify(campagne)) {
+    throw new Error("Nom de campagne invalide : utilisez des lettres ou des chiffres.");
+  }
   const provider = currentProvider();
   if (provider === "anthropic" && !process.env.ANTHROPIC_API_KEY) {
     throw new Error(
@@ -176,6 +185,10 @@ ${contextParts.length ? `Mémoire et références :\n\n${contextParts.join("\n\n
   const base = `${today}-${client}-${slugify(campagne)}${format ? `-${slugify(format)}` : ""}`;
   const fileName = `${base}.md`;
   const fullPath = path.join(dir, fileName);
+  // Défense en profondeur : le fichier doit rester dans le dossier de l'agent.
+  if (path.dirname(fullPath) !== dir) {
+    throw new Error("Nom de livrable invalide.");
+  }
   fs.writeFileSync(fullPath, text, "utf-8");
 
   // id cohérent avec getLivrables (folder__basename, URL-safe)

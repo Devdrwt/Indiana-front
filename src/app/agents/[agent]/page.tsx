@@ -35,7 +35,7 @@ export default async function AgentPage({
 
       {livrables.length === 0 ? (
         <div className="glass p-8 text-center" style={{ color: "var(--muted)" }}>
-          Aucun livrable produit par cet agent pour l'instant.
+          Aucun livrable produit par cet agent pour l&apos;instant.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

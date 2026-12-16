@@ -29,7 +29,7 @@ export default function Home() {
           avant de produire.
         </p>
 
-        <div className="mt-7 flex flex-wrap gap-3">
+        <div data-guide="indicateurs" className="mt-7 flex flex-wrap gap-3">
           <Stat label="Livrables" value={livrables.length} />
           <Stat label="Agents actifs" value={`${activeAgents}/${AGENTS.length}`} />
           <Stat label="Clients" value={clients.size} />
@@ -37,7 +37,7 @@ export default function Home() {
       </header>
 
       {/* Compteurs par agent */}
-      <section>
+      <section data-guide="agents">
         <h2 className="text-sm uppercase tracking-[0.15em] mb-4" style={{ color: "var(--muted)" }}>
           Production par agent
         </h2>
@@ -64,7 +64,7 @@ export default function Home() {
       </section>
 
       {/* Livrables récents */}
-      <section>
+      <section data-guide="livrables">
         <h2 className="text-sm uppercase tracking-[0.15em] mb-4" style={{ color: "var(--muted)" }}>
           Livrables récents
         </h2>

@@ -17,7 +17,7 @@ export default async function LivrablePage({
   return (
     <div>
       <Link
-        href="/"
+        href="/tableau-de-bord"
         className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg glass card-hover"
         style={{ color: "var(--muted)" }}
       >

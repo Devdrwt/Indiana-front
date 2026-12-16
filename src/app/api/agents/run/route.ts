@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { runAgent, RUNNABLE_AGENTS } from "@/lib/agents-runtime";
 import type { Agent } from "@/lib/livrables";
+import { exigerSessionApi } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120; // la génération peut prendre du temps
 
 export async function POST(req: Request) {
+  const { refus } = await exigerSessionApi("POST");
+  if (refus) return refus;
+
   let body: {
     agent?: Agent;
     client?: string;

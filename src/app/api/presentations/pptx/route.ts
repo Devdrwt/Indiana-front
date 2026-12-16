@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { getLivrableById } from "@/lib/livrables";
+import { exigerSessionApi } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // la génération PPTX passe par l'exécution de code
@@ -22,6 +23,9 @@ function collectFileIds(node: unknown, out: string[] = []): string[] {
 }
 
 export async function POST(req: Request) {
+  const { refus } = await exigerSessionApi("POST");
+  if (refus) return refus;
+
   let livrableId: string | undefined;
   try {
     ({ livrableId } = await req.json());

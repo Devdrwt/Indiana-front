@@ -69,7 +69,7 @@ export default function RadarRefresh() {
         </button>
       </div>
       <p id="radar-aide" className="text-sm" style={{ color: "var(--muted)" }}>
-        Interroge Umucyo puis fait noter les nouveaux appels d&apos;offres. Nécessite le backend (port 8000).
+        Interroge Umucyo puis fait noter les nouveaux appels d&apos;offres. Comptez jusqu&apos;à 40 minutes.
       </p>
       <div aria-live="polite" role={message?.type === "erreur" ? "alert" : "status"}>
         {message ? (

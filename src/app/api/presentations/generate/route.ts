@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import puppeteer from "puppeteer";
 import { getLivrableById, type Livrable } from "@/lib/livrables";
 import { markdownToHtml } from "@/lib/markdown";
+import { exigerSessionApi } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
+  const { refus } = await exigerSessionApi("POST");
+  if (refus) return refus;
+
   const { livrableId } = await req.json();
   const livrable = getLivrableById(livrableId);
 

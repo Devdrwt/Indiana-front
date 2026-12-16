@@ -107,7 +107,7 @@ function NouveauForm() {
       </header>
 
       <form onSubmit={submit} className="glass p-6 flex flex-col gap-5">
-        <Field label="Agent">
+        <Field label="Agent" guide="champ-agent">
           <select value={agent} onChange={(e) => setAgent(e.target.value)} className="input">
             {RUNNABLE.map((a) => (
               <option key={a.key} value={a.key}>
@@ -118,7 +118,7 @@ function NouveauForm() {
           </select>
         </Field>
 
-        <Field label="Client">
+        <Field label="Client" guide="champ-client">
           <select value={client} onChange={(e) => setClient(e.target.value)} className="input">
             {CLIENTS.map((c) => (
               <option key={c} value={c}>
@@ -175,7 +175,7 @@ function NouveauForm() {
           </Field>
         )}
 
-        <Field label="Contexte / objectif (optionnel)">
+        <Field label="Contexte / objectif (optionnel)" guide="champ-contexte">
           <textarea
             value={contexte}
             onChange={(e) => setContexte(e.target.value)}
@@ -194,7 +194,7 @@ function NouveauForm() {
           </div>
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3" data-guide="lancer">
           <button
             type="submit"
             disabled={loading}
@@ -227,9 +227,9 @@ function NouveauForm() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, guide, children }: { label: string; guide?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5">
+    <label className="flex flex-col gap-1.5" data-guide={guide}>
       <span className="text-xs uppercase tracking-wider" style={{ color: "var(--muted)" }}>
         {label}
       </span>

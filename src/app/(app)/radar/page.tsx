@@ -63,19 +63,19 @@ export default async function RadarPage({
           {data.modele ? <> · notes attribuées par le modèle {data.modele}</> : null}.
         </p>
 
-        <dl className="mt-7 flex flex-wrap gap-3">
+        <dl data-guide="radar-indicateurs" className="mt-7 flex flex-wrap gap-3">
           <Stat label="Avis ouverts analysés" value={data.stats.avis_ouverts ?? 0} />
           <Stat label={`Lignes de plans ${data.exercice}`} value={data.stats.plans_trouves ?? 0} />
           <Stat label="Cœur de métier accessibles" value={coeur} />
         </dl>
 
-        <div className="mt-6">
+        <div className="mt-6" data-guide="radar-actualiser">
           <RadarRefresh />
         </div>
       </header>
 
       {/* Filtres : formulaire GET, utilisable sans JavaScript */}
-      <section aria-labelledby="titre-filtres" className="glass p-6">
+      <section aria-labelledby="titre-filtres" data-guide="radar-filtres" className="glass p-6">
         <h2 id="titre-filtres" className="text-xl font-bold text-white mb-4">
           Filtrer
         </h2>
@@ -178,7 +178,7 @@ function Carte({ o }: { o: Opportunite }) {
     }).toString();
 
   return (
-    <li className="glass p-5 md:p-6">
+    <li data-guide="radar-carte" className="glass p-5 md:p-6">
       <article aria-labelledby={`t-${o.id}`} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {niveau ? (
@@ -230,7 +230,7 @@ function Carte({ o }: { o: Opportunite }) {
         </dl>
 
         <div className="flex flex-wrap gap-3 pt-1">
-          <Link href={lienAgent} className="btn-radar btn-radar-primaire">
+          <Link href={lienAgent} data-guide="radar-preparer" className="btn-radar btn-radar-primaire">
             Préparer la réponse<span className="sr-only"> : {o.titre}</span>
           </Link>
           <a href={o.url} target="_blank" rel="noopener noreferrer" className="btn-radar">

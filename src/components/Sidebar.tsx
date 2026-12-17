@@ -44,7 +44,7 @@ export default function Sidebar({ nom }: { nom: string }) {
       </Link>
       <button
         type="button"
-        className="md:hidden btn-pied border border-white/30"
+        className="btn-pied btn-menu border border-white/30"
         aria-expanded={ouvert}
         aria-controls="menu-principal"
         onClick={() => setOuvertSur(ouvert ? null : pathname)}

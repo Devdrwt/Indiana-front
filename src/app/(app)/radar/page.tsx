@@ -10,6 +10,7 @@ import {
   lireFiltres,
   filtrer,
   type Opportunite,
+  type Filtres,
 } from "@/lib/radar";
 import RadarRefresh from "@/components/RadarRefresh";
 
@@ -43,9 +44,24 @@ export default async function RadarPage({
 
   const source = f.vue === "plans" ? data.plans : data.avis;
   const resultats = filtrer(source, f);
-  const coeur = [...data.avis, ...data.plans].filter(
-    (o) => o.pertinence?.score === 3 && !o.pertinence.individuel && acces(o.methode).accessible,
-  ).length;
+  const estCoeur = (o: Opportunite) =>
+    o.pertinence?.score === 3 && !o.pertinence.individuel && acces(o.methode).accessible;
+  const coeurAvis = data.avis.filter(estCoeur).length;
+  const coeurPlans = data.plans.filter(estCoeur).length;
+  const coeur = coeurAvis + coeurPlans;
+
+  /** Lien vers une vue en gardant les autres filtres (formulaire GET équivalent). */
+  const lienVue = (vue: Filtres["vue"], score = f.score) => {
+    const p = new URLSearchParams({ filtre: "1", vue, score: String(score) });
+    if (f.accessibles) p.set("accessibles", "1");
+    if (f.individuels) p.set("individuels", "1");
+    if (f.q) p.set("q", f.q);
+    return `/radar?${p.toString()}`;
+  };
+  const ONGLETS: { vue: Filtres["vue"]; titre: string; total: number; coeur: number }[] = [
+    { vue: "avis", titre: "Appels d'offres ouverts", total: data.avis.length, coeur: coeurAvis },
+    { vue: "plans", titre: `Marchés à venir (plans ${data.exercice})`, total: data.plans.length, coeur: coeurPlans },
+  ];
 
   return (
     <div className="flex flex-col gap-8">
@@ -69,6 +85,21 @@ export default async function RadarPage({
           <Stat label="Cœur de métier accessibles" value={coeur} />
         </dl>
 
+        {/* Résumé : où sont les marchés dans nos métiers, en un clic. */}
+        <div className="radar-resume mt-6" data-guide="radar-resume">
+          <p className="radar-resume-titre">Dans nos métiers (★ cœur de métier, ouverts à la concurrence) :</p>
+          <div className="radar-resume-liens">
+            <Link href={lienVue("avis", 3)} className="radar-resume-lien">
+              <strong>{coeurAvis}</strong>
+              <span>appel{coeurAvis > 1 ? "s" : ""} d&apos;offres ouvert{coeurAvis > 1 ? "s" : ""}, à répondre maintenant</span>
+            </Link>
+            <Link href={lienVue("plans", 3)} className="radar-resume-lien">
+              <strong>{coeurPlans}</strong>
+              <span>marché{coeurPlans > 1 ? "s" : ""} à venir, annoncé{coeurPlans > 1 ? "s" : ""} dans les plans {data.exercice}</span>
+            </Link>
+          </div>
+        </div>
+
         <div className="mt-6" data-guide="radar-actualiser">
           <RadarRefresh />
         </div>
@@ -81,17 +112,8 @@ export default async function RadarPage({
         </h2>
         <form method="get" className="grid gap-5 md:grid-cols-2 lg:grid-cols-4 items-end">
           <input type="hidden" name="filtre" value="1" />
-          <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-semibold mb-2">Source</legend>
-            <label className="flex items-center gap-3 min-h-11 cursor-pointer">
-              <input type="radio" name="vue" value="avis" defaultChecked={f.vue === "avis"} className="size-5" />
-              Avis ouverts ({data.avis.length})
-            </label>
-            <label className="flex items-center gap-3 min-h-11 cursor-pointer">
-              <input type="radio" name="vue" value="plans" defaultChecked={f.vue === "plans"} className="size-5" />
-              Plans de passation ({data.plans.length})
-            </label>
-          </fieldset>
+          {/* La source se choisit par les onglets au-dessus des résultats. */}
+          <input type="hidden" name="vue" value={f.vue} />
 
           <div className="flex flex-col gap-2">
             <label htmlFor="score" className="text-sm font-semibold">
@@ -136,8 +158,23 @@ export default async function RadarPage({
       </section>
 
       <section aria-labelledby="titre-resultats">
+        <nav aria-label="Source des marchés" className="radar-onglets" data-guide="radar-onglets">
+          {ONGLETS.map((o) => (
+            <Link
+              key={o.vue}
+              href={lienVue(o.vue)}
+              aria-current={f.vue === o.vue ? "page" : undefined}
+              className="radar-onglet"
+            >
+              <span className="radar-onglet-titre">{o.titre}</span>
+              <span className="radar-onglet-compte">
+                ★ {o.coeur} dans nos métiers · {o.total} au total
+              </span>
+            </Link>
+          ))}
+        </nav>
         <h2 id="titre-resultats" className="text-2xl font-bold text-white mb-2">
-          {f.vue === "plans" ? "Plans de passation" : "Avis ouverts"}
+          {f.vue === "plans" ? `Marchés à venir (plans ${data.exercice})` : "Appels d'offres ouverts"}
         </h2>
         <p className="text-base mb-4" style={{ color: "var(--muted)" }} role="status">
           {resultats.length} résultat{resultats.length > 1 ? "s" : ""} sur {source.length}.
@@ -145,6 +182,23 @@ export default async function RadarPage({
             ? " Les plans annoncent les marchés de l'exercice : l'avis n'est pas encore publié, c'est le moment de se préparer."
             : " Appels d'offres dont la date limite n'est pas passée."}
         </p>
+
+        {f.vue === "avis" && resultats.length <= 1 && coeurPlans > 0 ? (
+          <div className="radar-renvoi" role="note">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8h.01M11 12h1v4h1" />
+            </svg>
+            <p>
+              Peu d&apos;appels d&apos;offres ouverts correspondent à nos métiers aujourd&apos;hui.{" "}
+              <strong>{coeurPlans} marché{coeurPlans > 1 ? "s" : ""}</strong> dans nos métiers{" "}
+              {coeurPlans > 1 ? "sont annoncés" : "est annoncé"} pour {data.exercice} : c&apos;est le moment de les préparer.{" "}
+              <Link href={lienVue("plans", 3)} className="radar-renvoi-lien">
+                Voir les marchés à venir
+              </Link>
+            </p>
+          </div>
+        ) : null}
 
         {resultats.length === 0 ? (
           <div className="glass p-8 text-base" style={{ color: "var(--muted)" }}>

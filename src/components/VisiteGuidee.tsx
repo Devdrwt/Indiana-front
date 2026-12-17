@@ -64,10 +64,22 @@ const VISITES: Record<string, Visite> = {
           "Chaque matin, le radar lit les appels d'offres publiés sur Umucyo (marchés publics du Rwanda) et les classe selon leur rapport avec nos métiers.",
       },
       {
+        cible: "radar-resume",
+        titre: "Nos marchés en un coup d'œil",
+        texte:
+          "Le nombre de marchés dans nos métiers : ceux auxquels on peut répondre maintenant, et ceux annoncés pour l'année. Un clic ouvre la liste correspondante.",
+      },
+      {
+        cible: "radar-onglets",
+        titre: "Deux sources",
+        texte:
+          "« Appels d'offres ouverts » : on peut répondre maintenant. « Marchés à venir » : annoncés dans les plans de passation, à préparer en avance. C'est souvent là que se trouvent la plupart des opportunités.",
+      },
+      {
         cible: "radar-filtres",
         titre: "Affiner la liste",
         texte:
-          "« Avis ouverts » : on peut répondre maintenant. « Plans de passation » : marchés annoncés pour l'année, à préparer en avance. Les marchés réservés (gré à gré, sur invitation) sont masqués par défaut.",
+          "Pertinence minimale, mot-clé, entité ou référence. Les marchés réservés (gré à gré, sur invitation) sont masqués par défaut.",
       },
       {
         cible: "radar-carte",

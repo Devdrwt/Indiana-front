@@ -22,12 +22,28 @@ export function currentProvider(): Provider {
 // Liste des identifiants : https://openrouter.ai/models
 const DEFAULT_OPENROUTER_MODEL = "anthropic/claude-sonnet-4.5";
 
+const MODELES_SECOURS_GRATUITS = [
+  "nvidia/nemotron-3.5-super-vl:free",
+  "nvidia/nemotron-3.5-lightning:free",
+];
+// Un modèle bloqué doit laisser du temps au suivant.
+const DUREE_MAX_MODELE_MS = 150_000;
+const DUREE_MIN_ESSAI_MS = 15_000;
+
 export interface GenerateArgs {
   /** Modèle Anthropic à utiliser quand le fournisseur est "anthropic". */
   anthropicModel: string;
   system: string;
   userPrompt: string;
   maxTokens?: number;
+  /** Instant (Date.now()) au-delà duquel plus aucun essai n'est lancé. */
+  echeance: number;
+}
+
+export interface Generation {
+  text: string;
+  /** Modèle ayant réellement répondu. */
+  modele: string;
 }
 
 export async function generateDeliverable({
@@ -35,13 +51,15 @@ export async function generateDeliverable({
   system,
   userPrompt,
   maxTokens = 16000,
-}: GenerateArgs): Promise<string> {
+  echeance,
+}: GenerateArgs): Promise<Generation> {
   const provider = currentProvider();
 
   if (provider === "openrouter") {
-    return generateViaOpenRouter({ system, userPrompt, maxTokens });
+    return generateViaOpenRouter({ system, userPrompt, maxTokens, echeance });
   }
-  return generateViaAnthropic({ anthropicModel, system, userPrompt, maxTokens });
+  const text = await generateViaAnthropic({ anthropicModel, system, userPrompt, maxTokens });
+  return { text, modele: anthropicModel };
 }
 
 async function generateViaAnthropic({
@@ -49,7 +67,7 @@ async function generateViaAnthropic({
   system,
   userPrompt,
   maxTokens,
-}: Required<Omit<GenerateArgs, "maxTokens">> & { maxTokens: number }): Promise<string> {
+}: Required<Omit<GenerateArgs, "echeance">>): Promise<string> {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error(
       "ANTHROPIC_API_KEY manquante. Ajoute-la dans Indiana-front/.env.local, ou bascule sur OpenRouter avec LLM_PROVIDER=openrouter.",
@@ -70,30 +88,81 @@ async function generateViaAnthropic({
     .trim();
 }
 
+/** Panne propre à un modèle : on peut essayer le suivant. */
+class EchecModele extends Error {}
+
+/** Message montrable à l'utilisateur, sans détail technique. */
+export const MESSAGE_INDISPONIBLE =
+  "Les modèles d'IA ne répondent pas pour le moment. Rien n'a été enregistré : réessayez dans quelques minutes.";
+
+/**
+ * Modèle principal puis secours, sans doublon.
+ * OPENROUTER_MODELES_SECOURS : liste séparée par des virgules, « aucun » désactive.
+ * Sans réglage, le secours ne sert que si le modèle principal est gratuit : un
+ * modèle payant a pu être choisi pour sa confidentialité, on n'en change pas seul.
+ */
+export function modelesOpenRouter(): string[] {
+  const principal = (process.env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL).trim();
+  const brut = (process.env.OPENROUTER_MODELES_SECOURS ?? "").trim();
+  if (brut.toLowerCase() === "aucun") return [principal];
+  const choisis = brut.split(",").map((m) => m.trim()).filter(Boolean);
+  const secours = choisis.length ? choisis : principal.endsWith(":free") ? MODELES_SECOURS_GRATUITS : [];
+  return [...new Set([principal, ...secours])];
+}
+
 async function generateViaOpenRouter({
   system,
   userPrompt,
   maxTokens,
+  echeance,
 }: {
   system: string;
   userPrompt: string;
   maxTokens: number;
-}): Promise<string> {
+  echeance: number;
+}): Promise<Generation> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) {
     throw new Error(
       "OPENROUTER_API_KEY manquante. Ajoute-la dans Indiana-front/.env.local (clé créée sur https://openrouter.ai/keys).",
     );
   }
-  const model = (process.env.OPENROUTER_MODEL ?? DEFAULT_OPENROUTER_MODEL).trim();
   // Un solde OpenRouter faible plafonne les tokens finançables : on permet
   // d'abaisser la demande via OPENROUTER_MAX_TOKENS.
   const cap = Number.parseInt(process.env.OPENROUTER_MAX_TOKENS ?? "", 10);
   if (Number.isFinite(cap) && cap > 0) maxTokens = Math.min(maxTokens, cap);
 
-  let res: Response;
+  for (const model of modelesOpenRouter()) {
+    const reste = echeance - Date.now();
+    if (reste < DUREE_MIN_ESSAI_MS) break;
+    try {
+      const text = await appelOpenRouter({
+        key, model, system, userPrompt, maxTokens, delai: Math.min(reste, DUREE_MAX_MODELE_MS),
+      });
+      return { text, modele: model };
+    } catch (e) {
+      if (!(e instanceof EchecModele)) throw e;
+      // Détail technique au journal du serveur seulement.
+      console.error(`[agents] ${model} en échec : ${e.message}`);
+    }
+  }
+  throw new Error(MESSAGE_INDISPONIBLE);
+}
+
+async function appelOpenRouter({
+  key, model, system, userPrompt, maxTokens, delai,
+}: {
+  key: string;
+  model: string;
+  system: string;
+  userPrompt: string;
+  maxTokens: number;
+  delai: number;
+}): Promise<string> {
+  let status: number;
+  let raw: string;
   try {
-    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${key}`,
@@ -110,40 +179,39 @@ async function generateViaOpenRouter({
           { role: "user", content: userPrompt },
         ],
       }),
-      // Génération longue : on laisse largement le temps de répondre.
-      signal: AbortSignal.timeout(300_000),
+      // Couvre aussi la lecture du corps : OpenRouter peut garder la connexion
+      // ouverte sans jamais répondre.
+      signal: AbortSignal.timeout(delai),
     });
+    status = res.status;
+    raw = await res.text();
   } catch (e) {
     // `fetch failed` masque la vraie raison : on remonte la cause sous-jacente.
     const cause = (e as { cause?: { code?: string; message?: string } })?.cause;
-    const detail = cause?.code ?? cause?.message ?? (e as Error)?.message ?? "inconnue";
-    throw new Error(`Appel OpenRouter impossible (${detail}).`);
+    throw new EchecModele(cause?.code ?? cause?.message ?? (e as Error)?.message ?? "inconnue");
   }
 
-  const raw = await res.text();
-  if (!res.ok) {
-    throw new Error(`OpenRouter (${res.status}) : ${raw.slice(0, 400)}`);
+  // Clé refusée : tous les modèles échoueraient de la même façon.
+  if (status === 401) {
+    throw new Error("La clé OpenRouter est refusée. Vérifiez OPENROUTER_API_KEY sur le serveur.");
   }
+  if (status !== 200) throw new EchecModele(`HTTP ${status} : ${raw.slice(0, 400)}`);
 
   let data: {
-    choices?: { message?: { content?: string } }[];
+    choices?: { message?: { content?: string }; finish_reason?: string }[];
     error?: { message?: string };
   };
   try {
     data = JSON.parse(raw);
   } catch {
-    throw new Error(`Réponse OpenRouter illisible : ${raw.slice(0, 300)}`);
+    throw new EchecModele(`réponse illisible : ${raw.slice(0, 300)}`);
   }
+  if (data.error?.message) throw new EchecModele(data.error.message);
 
-  if (data.error?.message) {
-    throw new Error(`OpenRouter : ${data.error.message}`);
-  }
-
-  const text = data.choices?.[0]?.message?.content?.trim();
-  if (!text) {
-    throw new Error(
-      `OpenRouter a renvoyé une réponse vide (modèle « ${model} »). Vérifie l'identifiant du modèle sur https://openrouter.ai/models.`,
-    );
-  }
+  const choix = data.choices?.[0];
+  const text = choix?.message?.content?.trim();
+  if (!text) throw new EchecModele("réponse vide");
+  // Un livrable coupé en plein milieu ne doit pas être enregistré comme complet.
+  if (choix?.finish_reason === "length") throw new EchecModele(`réponse coupée à ${maxTokens} tokens`);
   return text;
 }

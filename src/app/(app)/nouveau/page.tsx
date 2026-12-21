@@ -187,10 +187,11 @@ function NouveauForm() {
 
         {error && (
           <div
+            role="alert"
             className="text-sm px-4 py-3 rounded-lg border"
             style={{ color: "#fca5a5", borderColor: "#ef444455", background: "#ef444418" }}
           >
-            {error}
+            <span aria-hidden="true">⚠ </span>{error}
           </div>
         )}
 
@@ -198,13 +199,13 @@ function NouveauForm() {
           <button
             type="submit"
             disabled={loading}
-            style={{ background: DRWINTECH.or }}
+            style={{ background: "#B45309" }}
             className="text-white font-semibold px-5 py-2.5 rounded-lg disabled:opacity-50"
           >
             {loading ? `${meta.label} au travail…` : `Lancer ${meta.label}`}
           </button>
           <span className="text-xs" style={{ color: "var(--muted)" }}>
-            Modèle Claude · 30–90 s
+            De 30 secondes à 5 minutes, contrôle de marque compris
           </span>
         </div>
       </form>

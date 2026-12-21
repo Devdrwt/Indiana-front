@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
+import { lireEntete } from "./entete";
 
 export type Agent =
   // Métier
@@ -100,7 +100,7 @@ export function getLivrables(agent?: Agent): Livrable[] {
     for (const relPath of walkMd(dir)) {
       const fullPath = path.join(dir, relPath);
       const raw = fs.readFileSync(fullPath, "utf-8");
-      const { data, content } = matter(raw);
+      const { data, content } = lireEntete(raw);
 
       // id unique et URL-safe : dossier agent + sous-chemin, `/` → `__`.
       const idBase = `${folder}/${relPath.replace(/\.md$/, "")}`.replace(/\//g, "__");
@@ -108,14 +108,14 @@ export function getLivrables(agent?: Agent): Livrable[] {
       livrables.push({
         id: idBase,
         path: fullPath,
-        client: data.client ?? "?",
-        campagne: data.campagne ?? "",
+        client: String(data.client ?? "?"),
+        campagne: String(data.campagne ?? ""),
         agent: (data.agent ?? agentFromFolder(folder)) as Agent,
         date: normalizeDate(data.date),
-        version: data.version || 1,
+        version: Number(data.version) || 1,
         statut: (data.statut || "draft") as Statut,
-        framework: data.framework,
-        format: data.format,
+        framework: data.framework ? String(data.framework) : undefined,
+        format: data.format ? String(data.format) : undefined,
         content,
       });
     }

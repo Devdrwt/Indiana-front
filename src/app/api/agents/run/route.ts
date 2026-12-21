@@ -4,7 +4,7 @@ import type { Agent } from "@/lib/livrables";
 import { exigerSessionApi } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120; // la génération peut prendre du temps
+export const maxDuration = 340; // essais des modèles de secours et correction compris
 
 export async function POST(req: Request) {
   const { refus } = await exigerSessionApi("POST");

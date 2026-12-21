@@ -1,15 +1,19 @@
 import "server-only";
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
+import { ecrireEntete, lireEntete } from "./entete";
 import { generateDeliverable, currentProvider } from "./llm";
 import { AGENT_FOLDERS, type Agent } from "./livrables";
+import { controler } from "./garde";
 import { RUNNABLE_AGENT_KEYS, AGENT_CONFIG } from "./constants";
 
 // Racine de la plateforme = dossier parent du front (Projet-Indiana).
 const ROOT = path.resolve(process.cwd(), "..");
 const AGENTS_DIR = path.join(ROOT, ".claude", "agents");
 const CLIENTS_DIR = path.join(ROOT, "clients");
+// Essais et correction compris ; nginx coupe la requête à 360 s.
+const DUREE_MAX_PRODUCTION_MS = 330_000;
+const VERSIONS_MAX = 50;
 
 // Agents pilotables depuis le dashboard (source unique dans constants.ts).
 export const RUNNABLE_AGENTS: Agent[] = [...RUNNABLE_AGENT_KEYS] as Agent[];
@@ -40,8 +44,8 @@ function latestBrief(client: string): string | null {
   const files = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".md") && f.includes(`-${client}-`))
-    .sort()
-    .reverse();
+    // Sans l'extension, sinon « x.md » passe après « x-v2.md » ; numérique pour v10 > v9.
+    .sort((a, b) => b.slice(0, -3).localeCompare(a.slice(0, -3), "en", { numeric: true }));
   return files[0] ? fs.readFileSync(path.join(dir, files[0]), "utf-8") : null;
 }
 
@@ -95,7 +99,7 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
   const agentFile = path.join(AGENTS_DIR, `${agent}.md`);
   const raw = readIfExists(agentFile);
   if (!raw) throw new Error(`Définition d'agent introuvable : ${agent}.md`);
-  const { data: agentMeta, content: systemBody } = matter(raw);
+  const { data: agentMeta, content: systemBody } = lireEntete(raw);
 
   // 2. Contexte injecté : mémoire client
   const contextParts: string[] = [];
@@ -105,10 +109,10 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
       `Mémoire de marque absente pour « ${client} » (clients/${client}/brand.md). Remplis-la avant de produire.`,
     );
   }
+  const historique = readIfExists(path.join(CLIENTS_DIR, client, "historique.md"));
   if (brand) {
     contextParts.push(`# clients/${client}/brand.md\n\n${brand}`);
     const icp = readIfExists(path.join(CLIENTS_DIR, client, "icp.md"));
-    const historique = readIfExists(path.join(CLIENTS_DIR, client, "historique.md"));
     if (icp) contextParts.push(`# clients/${client}/icp.md\n\n${icp}`);
     if (historique) contextParts.push(`# clients/${client}/historique.md\n\n${historique}`);
   }
@@ -150,48 +154,79 @@ ${
 }
 ${contextParts.length ? `Mémoire et références :\n\n${contextParts.join("\n\n---\n\n")}` : ""}`;
 
-  let text = await generateDeliverable({
-    anthropicModel: resolveModel(agentMeta.model),
-    system,
-    userPrompt,
-    maxTokens: 16000,
-  });
+  const folder = AGENT_FOLDERS[agent];
+  const echeance = Date.now() + DUREE_MAX_PRODUCTION_MS;
+  const anthropicModel = resolveModel(agentMeta.model);
+  const produire = async (prompt: string) => {
+    const g = await generateDeliverable({ anthropicModel, system, userPrompt: prompt, maxTokens: 16000, echeance });
+    const doc = lireLivrable(g.text);
+    const manquements = controler({
+      dossier: folder, texte: g.text, framework: doc.data.framework, brand, historique,
+    });
+    return { ...g, ...doc, manquements };
+  };
 
-  // Le modèle entoure parfois sa réponse d'un bloc ```markdown … ``` : on le retire.
-  const fence = text.match(/^```[a-zA-Z]*\s*\n([\s\S]*?)\n```$/);
-  if (fence) text = fence[1].trim();
+  // Règles 4 et 5 de CLAUDE.md : une correction est demandée au modèle, puis le
+  // livrable est refusé s'il reste non conforme.
+  let sortie = await produire(userPrompt);
+  if (sortie.manquements.length) {
+    sortie = await produire(`${userPrompt}
 
-  // Filet de sécurité : si le modèle n'a pas mis de frontmatter, on le préfixe.
-  if (!text.startsWith("---")) {
-    const fm = [
-      "---",
-      `client: ${client}`,
-      `campagne: ${slugify(campagne)}`,
-      `agent: ${agent}`,
-      `date: ${today}`,
-      "version: 1",
-      "statut: draft",
-      ...(format ? [`format: ${format}`] : []),
-      "---",
-      "",
-    ].join("\n");
-    text = fm + text;
+---
+Ta version précédente a été refusée pour ces raisons :
+${sortie.manquements.map((m) => `- ${m}`).join("\n")}
+
+Rends le livrable complet corrigé. Reformule l'idée, sans employer ces termes ni les citer.
+
+Version refusée :
+
+${sortie.text}`);
+  }
+  if (sortie.manquements.length) {
+    throw new Error(
+      `Livrable refusé et non enregistré, car il ne respecte pas les règles de ce client : ${sortie.manquements.join(" ; ")}. Relancez la production, ou précisez le contexte.`,
+    );
   }
 
-  // 4. Écriture dans le dossier de l'agent
-  const folder = AGENT_FOLDERS[agent];
+  // 4. Écriture dans le dossier de l'agent. L'en-tête est imposé ici : le modèle
+  // ne peut ni changer de client, ni se déclarer validé.
   const dir = path.join(ROOT, folder);
   fs.mkdirSync(dir, { recursive: true });
   const base = `${today}-${client}-${slugify(campagne)}${format ? `-${slugify(format)}` : ""}`;
-  const fileName = `${base}.md`;
-  const fullPath = path.join(dir, fileName);
-  // Défense en profondeur : le fichier doit rester dans le dossier de l'agent.
-  if (path.dirname(fullPath) !== dir) {
-    throw new Error("Nom de livrable invalide.");
+  for (let version = 1; version <= VERSIONS_MAX; version++) {
+    const nom = version === 1 ? base : `${base}-v${version}`;
+    const fullPath = path.join(dir, `${nom}.md`);
+    // Défense en profondeur : le fichier doit rester dans le dossier de l'agent.
+    if (path.dirname(fullPath) !== dir) throw new Error("Nom de livrable invalide.");
+    const contenu = ecrireEntete(sortie.corps, {
+      ...sortie.data,
+      client,
+      campagne: slugify(campagne),
+      agent,
+      date: today,
+      version,
+      statut: "draft",
+      ...(format ? { format } : {}),
+      modele: sortie.modele,
+    });
+    try {
+      // « wx » : échoue si le fichier existe, donc n'écrase jamais une version.
+      fs.writeFileSync(fullPath, contenu, { encoding: "utf-8", flag: "wx" });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") continue;
+      throw e;
+    }
+    // id cohérent avec getLivrables (folder__basename, URL-safe)
+    return { id: `${folder}__${nom}`, path: fullPath, file: `${nom}.md` };
   }
-  fs.writeFileSync(fullPath, text, "utf-8");
+  throw new Error("Trop de versions de ce livrable aujourd'hui : changez le nom de la campagne.");
+}
 
-  // id cohérent avec getLivrables (folder__basename, URL-safe)
-  const id = `${folder}__${base}`;
-  return { id, path: fullPath, file: fileName };
+/** Sépare l'en-tête YAML du corps ; un en-tête absent ou invalide donne {}. */
+function lireLivrable(brut: string): { data: Record<string, unknown>; corps: string } {
+  // Le modèle entoure parfois sa réponse d'un bloc ```markdown … ``` : on le retire.
+  const bloc = brut.match(/^```[a-zA-Z]*\s*\n([\s\S]*?)\n```$/);
+  const texte = (bloc ? bloc[1] : brut).trim();
+  const { data, content } = lireEntete(texte);
+  return { data, corps: content.trim() };
 }

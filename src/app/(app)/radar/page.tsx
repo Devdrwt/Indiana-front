@@ -288,7 +288,8 @@ function Carte({ o }: { o: Opportunite }) {
             Préparer la réponse<span className="sr-only"> : {o.titre}</span>
           </Link>
           <a href={o.url} target="_blank" rel="noopener noreferrer" className="btn-radar">
-            Ouvrir Umucyo<span className="sr-only"> (nouvel onglet, rechercher la référence {o.reference})</span>
+            {o.source === "umucyo-avis" ? "Voir la fiche sur Umucyo" : "Voir la ligne du plan sur Umucyo"}
+            <span className="sr-only"> : {o.reference} (nouvel onglet)</span>
             <span aria-hidden="true"> ↗</span>
           </a>
         </div>

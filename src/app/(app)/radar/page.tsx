@@ -44,6 +44,7 @@ export default async function RadarPage({
 
   const source = f.vue === "plans" ? data.plans : data.avis;
   const resultats = filtrer(source, f);
+  const nonNotes = resultats.filter((o) => o.pertinence?.score == null).length;
   const estCoeur = (o: Opportunite) =>
     o.pertinence?.score === 3 && !o.pertinence.individuel && acces(o.methode).accessible;
   const coeurAvis = data.avis.filter(estCoeur).length;
@@ -76,7 +77,7 @@ export default async function RadarPage({
           Appels d&apos;offres (DAO) publiés sur Umucyo, le portail public des marchés du Rwanda,
           triés selon leur rapport avec les activités de Drwintech. Dernière mise à jour :{" "}
           <strong className="text-white">{dateLisible(data.genere_le)}</strong>
-          {data.modele ? <> · notes attribuées par le modèle {data.modele}</> : null}.
+          {data.modele ? <> · notes attribuées par {data.modele.includes(",") ? "les modèles" : "le modèle"} {data.modele}</> : null}.
         </p>
 
         <dl data-guide="radar-indicateurs" className="mt-7 flex flex-wrap gap-3">
@@ -181,6 +182,9 @@ export default async function RadarPage({
           {f.vue === "plans"
             ? " Les plans annoncent les marchés de l'exercice : l'avis n'est pas encore publié, c'est le moment de se préparer."
             : " Appels d'offres dont la date limite n'est pas passée."}
+          {nonNotes > 0
+            ? ` Dont ${nonNotes} pas encore noté${nonNotes > 1 ? "s" : ""}, en fin de liste : à vérifier vous-même, le radar réessaiera à sa prochaine mise à jour.`
+            : ""}
         </p>
 
         {f.vue === "avis" && resultats.length <= 1 && coeurPlans > 0 ? (
@@ -245,7 +249,9 @@ function Carte({ o }: { o: Opportunite }) {
               {niveau.libelle}
             </span>
           ) : (
-            <span className="rounded-full px-3 py-1 border border-white/20">Non noté</span>
+            <span className="rounded-full px-3 py-1 border border-white/20">
+              <span aria-hidden="true">⚠ </span>Non noté, à vérifier
+            </span>
           )}
           <span className="rounded-full px-3 py-1 border border-white/20" title={a.detail}>
             {a.accessible ? "" : <span aria-hidden="true">⚠ </span>}

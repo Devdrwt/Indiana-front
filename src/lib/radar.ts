@@ -111,7 +111,8 @@ export function filtrer(items: Opportunite[], f: Filtres): Opportunite[] {
   const q = f.q.toLowerCase();
   return items.filter((o) => {
     const p = o.pertinence;
-    if ((p?.score ?? -1) < f.score) return false;
+    // Non noté (panne du modèle) : toujours montré, pour ne pas cacher un marché important.
+    if (p?.score != null && p.score < f.score) return false;
     if (f.accessibles && !acces(o.methode).accessible) return false;
     if (!f.individuels && p?.individuel) return false;
     if (q && !`${o.titre} ${o.entite ?? ""} ${o.reference}`.toLowerCase().includes(q)) return false;

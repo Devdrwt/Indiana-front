@@ -7,6 +7,7 @@ import {
   joursRestants,
   libelleEcheance,
   documentPourAgent,
+  estAvis,
   lireFiltres,
   filtrer,
   type Opportunite,
@@ -42,14 +43,16 @@ export default async function RadarPage({
     );
   }
 
-  const source = f.vue === "plans" ? data.plans : data.avis;
+  const source = f.vue === "plans" ? data.plans : f.vue === "prives" ? data.prives : data.avis;
   const resultats = filtrer(source, f);
   const nonNotes = resultats.filter((o) => o.pertinence?.score == null).length;
   const estCoeur = (o: Opportunite) =>
     o.pertinence?.score === 3 && !o.pertinence.individuel && acces(o.methode).accessible;
   const coeurAvis = data.avis.filter(estCoeur).length;
   const coeurPlans = data.plans.filter(estCoeur).length;
-  const coeur = coeurAvis + coeurPlans;
+  const coeurPrives = data.prives.filter(estCoeur).length;
+  const coeur = coeurAvis + coeurPlans + coeurPrives;
+  const pannePrives = data.erreurs.jobinrwanda;
 
   /** Lien vers une vue en gardant les autres filtres (formulaire GET équivalent). */
   const lienVue = (vue: Filtres["vue"], score = f.score) => {
@@ -60,7 +63,8 @@ export default async function RadarPage({
     return `/radar?${p.toString()}`;
   };
   const ONGLETS: { vue: Filtres["vue"]; titre: string; total: number; coeur: number }[] = [
-    { vue: "avis", titre: "Appels d'offres ouverts", total: data.avis.length, coeur: coeurAvis },
+    { vue: "avis", titre: "Appels d'offres publics", total: data.avis.length, coeur: coeurAvis },
+    { vue: "prives", titre: "Secteur privé", total: data.prives.length, coeur: coeurPrives },
     { vue: "plans", titre: `Marchés à venir (plans ${data.exercice})`, total: data.plans.length, coeur: coeurPlans },
   ];
 
@@ -68,20 +72,22 @@ export default async function RadarPage({
     <div className="flex flex-col gap-8">
       <header className="glass-strong accent-top p-8 md:p-10">
         <p className="text-sm uppercase tracking-[0.2em] mb-3" style={{ color: "var(--or-soft)" }}>
-          Veille marchés publics · Rwanda
+          Veille marchés publics et privés · Rwanda
         </p>
         <h1 className="text-4xl md:text-5xl font-black leading-tight text-gradient">
           Radar des appels d&apos;offres
         </h1>
         <p className="mt-3 max-w-[70ch] text-base leading-relaxed" style={{ color: "var(--muted)" }}>
           Appels d&apos;offres (DAO) publiés sur Umucyo, le portail public des marchés du Rwanda,
-          triés selon leur rapport avec les activités de Drwintech. Dernière mise à jour :{" "}
+          et sur Job in Rwanda pour le secteur privé, triés selon leur rapport avec les activités
+          de Drwintech, fourniture de matériel informatique comprise. Dernière mise à jour :{" "}
           <strong className="text-white">{dateLisible(data.genere_le)}</strong>
           {data.modele ? <> · notes attribuées par {data.modele.includes(",") ? "les modèles" : "le modèle"} {data.modele}</> : null}.
         </p>
 
         <dl data-guide="radar-indicateurs" className="mt-7 flex flex-wrap gap-3">
-          <Stat label="Avis ouverts analysés" value={data.stats.avis_ouverts ?? 0} />
+          <Stat label="Avis publics analysés" value={data.stats.avis_ouverts ?? 0} />
+          <Stat label="Avis privés analysés" value={data.prives.length} />
           <Stat label={`Lignes de plans ${data.exercice}`} value={data.stats.plans_trouves ?? 0} />
           <Stat label="Cœur de métier accessibles" value={coeur} />
         </dl>
@@ -92,7 +98,11 @@ export default async function RadarPage({
           <div className="radar-resume-liens">
             <Link href={lienVue("avis", 3)} className="radar-resume-lien">
               <strong>{coeurAvis}</strong>
-              <span>appel{coeurAvis > 1 ? "s" : ""} d&apos;offres ouvert{coeurAvis > 1 ? "s" : ""}, à répondre maintenant</span>
+              <span>appel{coeurAvis > 1 ? "s" : ""} d&apos;offres public{coeurAvis > 1 ? "s" : ""} ouvert{coeurAvis > 1 ? "s" : ""}, à répondre maintenant</span>
+            </Link>
+            <Link href={lienVue("prives", 3)} className="radar-resume-lien">
+              <strong>{coeurPrives}</strong>
+              <span>appel{coeurPrives > 1 ? "s" : ""} d&apos;offres du secteur privé, à répondre maintenant</span>
             </Link>
             <Link href={lienVue("plans", 3)} className="radar-resume-lien">
               <strong>{coeurPlans}</strong>
@@ -175,17 +185,33 @@ export default async function RadarPage({
           ))}
         </nav>
         <h2 id="titre-resultats" className="text-2xl font-bold text-white mb-2">
-          {f.vue === "plans" ? `Marchés à venir (plans ${data.exercice})` : "Appels d'offres ouverts"}
+          {f.vue === "plans"
+            ? `Marchés à venir (plans ${data.exercice})`
+            : f.vue === "prives"
+              ? "Appels d'offres du secteur privé"
+              : "Appels d'offres publics ouverts"}
         </h2>
         <p className="text-base mb-4" style={{ color: "var(--muted)" }} role="status">
           {resultats.length} résultat{resultats.length > 1 ? "s" : ""} sur {source.length}.
           {f.vue === "plans"
             ? " Les plans annoncent les marchés de l'exercice : l'avis n'est pas encore publié, c'est le moment de se préparer."
-            : " Appels d'offres dont la date limite n'est pas passée."}
+            : f.vue === "prives"
+              ? " Avis d'entreprises, d'ONG et d'organisations internationales publiés sur Job in Rwanda, dont la date limite n'est pas passée."
+              : " Appels d'offres dont la date limite n'est pas passée."}
           {nonNotes > 0
             ? ` Dont ${nonNotes} pas encore noté${nonNotes > 1 ? "s" : ""}, en fin de liste : à vérifier vous-même, le radar réessaiera à sa prochaine mise à jour.`
             : ""}
         </p>
+
+        {f.vue === "prives" && pannePrives ? (
+          <div className="radar-renvoi" role="alert">
+            <span aria-hidden="true">⚠</span>
+            <p>
+              Job in Rwanda n&apos;a pas pu être consulté lors de la dernière mise à jour. La liste
+              ci-dessous reprend les avis connus encore ouverts ; le radar réessaiera à sa prochaine passe.
+            </p>
+          </div>
+        ) : null}
 
         {f.vue === "avis" && resultats.length <= 1 && coeurPlans > 0 ? (
           <div className="radar-renvoi" role="note">
@@ -225,13 +251,14 @@ function Carte({ o }: { o: Opportunite }) {
   const p = o.pertinence;
   const niveau = p?.score != null ? NIVEAUX[p.score] : null;
   const a = acces(o.methode);
-  const jours = o.source === "umucyo-avis" ? joursRestants(o.date_limite) : null;
+  const prive = o.source === "jobinrwanda";
+  const jours = estAvis(o) ? joursRestants(o.date_limite) : null;
   const lienAgent =
     "/nouveau?" +
     new URLSearchParams({
       agent: "appel-offres",
       client: "drwintech",
-      campagne: "radar-umucyo",
+      campagne: prive ? "radar-jobinrwanda" : "radar-umucyo",
       source: documentPourAgent(o),
     }).toString();
 
@@ -276,9 +303,9 @@ function Carte({ o }: { o: Opportunite }) {
         ) : null}
 
         <dl className="grid gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2 lg:grid-cols-4" style={{ color: "var(--muted)" }}>
-          <Info label="Entité" value={o.entite ?? "—"} />
+          <Info label={prive ? "Acheteur" : "Entité"} value={(o.entite ?? "—") + (o.lieu ? ` · ${o.lieu}` : "")} />
           <Info label="Référence" value={o.reference} />
-          {o.source === "umucyo-avis" ? (
+          {estAvis(o) ? (
             <Info
               label="Date limite"
               value={dateLisible(o.date_limite) + libelleEcheance(jours)}
@@ -294,7 +321,11 @@ function Carte({ o }: { o: Opportunite }) {
             Préparer la réponse<span className="sr-only"> : {o.titre}</span>
           </Link>
           <a href={o.url} target="_blank" rel="noopener noreferrer" className="btn-radar">
-            {o.source === "umucyo-avis" ? "Voir la fiche sur Umucyo" : "Voir la ligne du plan sur Umucyo"}
+            {prive
+              ? "Voir l'annonce sur Job in Rwanda"
+              : o.source === "umucyo-avis"
+                ? "Voir la fiche sur Umucyo"
+                : "Voir la ligne du plan sur Umucyo"}
             <span className="sr-only"> : {o.reference} (nouvel onglet)</span>
             <span aria-hidden="true"> ↗</span>
           </a>

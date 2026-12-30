@@ -61,7 +61,7 @@ const VISITES: Record<string, Visite> = {
         cible: "radar-indicateurs",
         titre: "Ce que le radar a trouvé",
         texte:
-          "Chaque matin, le radar lit les appels d'offres publiés sur Umucyo (marchés publics du Rwanda) et les classe selon leur rapport avec nos métiers.",
+          "Chaque matin, le radar lit les appels d'offres publiés sur Umucyo (marchés publics du Rwanda) et sur Job in Rwanda (secteur privé), puis les classe selon leur rapport avec nos métiers.",
       },
       {
         cible: "radar-resume",

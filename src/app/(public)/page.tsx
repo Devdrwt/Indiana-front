@@ -276,7 +276,7 @@ export default function Accueil() {
               <li>
                 <span className="v-legende-point" style={{ background: "#f0a94b" }} aria-hidden="true" />
                 <span>
-                  <strong>Rwanda</strong> : portail Umucyo, source active
+                  <strong>Rwanda</strong> : portail public Umucyo et Job in Rwanda (secteur privé), sources actives
                 </span>
               </li>
               <li>
